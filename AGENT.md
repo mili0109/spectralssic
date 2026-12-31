@@ -214,6 +214,24 @@ viewmodels/     ViewModels, one (or a few) per screen/feature (30 files)
 widget/         Home-screen widget
 ```
 
+## Windows app (`desktop/`)
+
+Compose Desktop player for Windows. It is a **standalone Gradle build**: the Android build does not
+include it and it never modifies Android modules.
+
+- It compiles `innertube`, `metadata`, `lrclib`, `simpmusic` and `youlyplus` straight from their
+  `src/main/kotlin`, so those modules must stay free of `android.*` imports.
+- `StreamResolver` (InnerTubeX, no PoToken) → `ChunkedMedia` (ranged download) → `Track` (FFmpeg
+  decode + one audio output per song) → `PlayerEngine` (queue, transport and mix rules; same rules as
+  `MixRules` on Android). UI in `Main.kt`, `PlayerView.kt`, `Panels.kt`, `Components.kt`.
+- Drawables in `composeResources` are copies: use literal colors and `dp` (no `@android:color`, `dip`).
+- Settings live in `%APPDATA%\Spectralssic\settings.json`.
+- Commands: `./gradlew -p desktop run | test | packageExe`. The installer lands in
+  `desktop/build/compose/binaries/main/exe/`. Raise `packageVersion` on each release and never change
+  `upgradeUuid`.
+- Release: raise `packageVersion`, rewrite `desktop/RELEASE_NOTES.md` and push the tag `pc-vX.Y.Z`
+  (`release-desktop.yml`). Never use a `v*` tag or mark it as latest: Android updates from `latest`.
+
 ## UI / design system notes
 
 - **Nothing OS 5.0 / Glassmorphism Aesthetic:**
