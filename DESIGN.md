@@ -103,3 +103,17 @@ Vertical swipe discovery, laid out like a Resso-style "For You" page (interactio
 ## Ambient Mode Canvas
 
 Ambient Mode may layer muted Canvas video artwork inside the existing album-art square. Keep the original square size, rounded clipping, and interaction surface unchanged; Canvas is a non-interactive visual layer above the normal album art and follows playback state. The existing glow background remains separate underneath the screen.
+
+## Carousel Player (immersive)
+
+Default full player (`ImmersivePlayer.kt`, options in `ImmersiveStyle.kt`). The earlier players are still there: turn it off in Settings → Appearance or from its style panel. Podcast episodes and the full lyrics view keep the earlier layouts.
+
+*   **Backdrop:** The cover at 48px, blurred, under a black scrim, tinted with an `ImmersiveTheme`. `ALBUM` takes accent and base from the cover palette; accents are lightened until readable on dark. Text is always white or the accent.
+*   **Carousel:** Queue covers at 4:5 with 24dp corners, tilted and overlapped with `graphicsLayer`. Swiping plays the settled song; tapping the centered cover switches between carousel and lyrics focus.
+*   **Lyrics:** Previous, current and next line. The current line cycles through four looks (black sans, serif italic, accent sans, uppercase display).
+*   **Glass surfaces:** White 14% fill with a 1dp white 28% border. `liquidGlass()` is not used here because it samples the app behind the player.
+*   **Landscape:** Carousel and lyrics side by side, controls in a single bar.
+
+## Blend sheet
+
+`MixSheet.kt`, opened from the three-dot menu ("Blend a song") or the carousel player. One card per song (`surfaceVariant` 30%, 24dp) with its volume; added songs also have a position slider and a remove button. The search field hides once the blend has 3 songs.

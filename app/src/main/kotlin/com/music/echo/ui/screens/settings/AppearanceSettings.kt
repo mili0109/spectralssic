@@ -114,6 +114,7 @@ import echo.music.iad1tya.constants.SwipeThumbnailKey
 import echo.music.iad1tya.constants.SwipeToRemoveSongKey
 import echo.music.iad1tya.constants.SwipeToSongKey
 import echo.music.iad1tya.constants.ThumbnailCornerRadiusKey
+import echo.music.iad1tya.constants.ImmersivePlayerKey
 import echo.music.iad1tya.constants.UseNewPlayerDesignKey
 import echo.music.iad1tya.ui.component.DefaultDialog
 import echo.music.iad1tya.ui.component.EnumDialog
@@ -188,6 +189,8 @@ fun AppearanceSettings(
     }
   }
 
+  val (immersivePlayer, onImmersivePlayerChange) =
+    rememberPreference(ImmersivePlayerKey, defaultValue = true)
   val (useNewPlayerDesign, onUseNewPlayerDesignChange) =
     rememberPreference(UseNewPlayerDesignKey, defaultValue = true)
   val (showCodecOnPlayer, onShowCodecOnPlayerChange) =
@@ -1053,6 +1056,29 @@ fun AppearanceSettings(
       title = stringResource(R.string.player),
       items =
         listOfNotNull(
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == "Carousel player"),
+            icon = painterResource(R.drawable.palette),
+            title = { Text(stringResource(R.string.immersive_player)) },
+            description = { Text(stringResource(R.string.immersive_player_desc)) },
+            trailingContent = {
+              Switch(
+                checked = immersivePlayer,
+                onCheckedChange = onImmersivePlayerChange,
+                thumbContent = {
+                  Icon(
+                    painter =
+                      painterResource(
+                        id = if (immersivePlayer) R.drawable.check else R.drawable.close
+                      ),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                  )
+                }
+              )
+            },
+            onClick = { onImmersivePlayerChange(!immersivePlayer) }
+          ),
           Material3SettingsItem(
             isHighlighted = (highlightKey == "Apple Music Inspired"),
             icon = painterResource(R.drawable.apple_music_me),

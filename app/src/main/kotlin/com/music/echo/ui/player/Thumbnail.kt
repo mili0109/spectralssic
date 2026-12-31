@@ -631,11 +631,7 @@ private fun ThumbnailItem(
                 )
                 onSeek(context.getString(R.string.seek_forward_dynamic, skipAmount / 1000), true)
               } else {
-                if (playerConnection.player.playWhenReady) {
-                  playerConnection.player.pause()
-                } else {
-                  playerConnection.player.play()
-                }
+                playerConnection.togglePlayPause()
               }
             }
           )

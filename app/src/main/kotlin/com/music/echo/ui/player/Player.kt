@@ -187,6 +187,7 @@ import echo.music.iad1tya.constants.HidePlayerThumbnailKey
 import echo.music.iad1tya.constants.HideStatusBarOnFullscreenKey
 import echo.music.iad1tya.constants.KeepScreenOn
 import echo.music.iad1tya.constants.MusicFlowEnabledKey
+import echo.music.iad1tya.constants.ImmersivePlayerKey
 import echo.music.iad1tya.constants.PlayerBackgroundStyle
 import echo.music.iad1tya.constants.PlayerBackgroundStyleKey
 import echo.music.iad1tya.constants.PlayerButtonsStyle
@@ -346,7 +347,11 @@ fun BottomSheetPlayer(
       key = PlayerBackgroundStyleKey,
       defaultValue = PlayerBackgroundStyle.GRADIENT
     )
-  val playerBackground = playerBackgroundPref
+  val immersivePref by rememberPreference(ImmersivePlayerKey, defaultValue = true)
+  // Episodes need their own controls (speed, chapters), which only the other players have.
+  val immersive = immersivePref && !isEpisode
+  // The carousel player is always light text on a blurred cover, like BLUR.
+  val playerBackground = if (immersive) PlayerBackgroundStyle.BLUR else playerBackgroundPref
   val playerButtonsStyle by
     rememberEnumPreference(key = PlayerButtonsStyleKey, defaultValue = PlayerButtonsStyle.DEFAULT)
 
@@ -1097,7 +1102,8 @@ fun BottomSheetPlayer(
         mediaMetadata?.thumbnailUrl
           ?: playerConnection.player.currentMediaItem?.mediaMetadata?.artworkUri?.toString()
       Box(modifier = Modifier.fillMaxSize().background(bottomSheetBackgroundColor)) {
-        when (playerBackground) {
+        if (immersive) ImmersiveBackdrop(backgroundThumbnailUrl, backgroundAlphaProvider)
+        when (if (immersive) PlayerBackgroundStyle.DEFAULT else playerBackground) {
           PlayerBackgroundStyle.BLUR -> {
             AnimatedContent(
               targetState = backgroundThumbnailUrl,
@@ -1529,10 +1535,12 @@ fun BottomSheetPlayer(
           }
           PlayerBackgroundStyle.DEFAULT -> {}
         }
-        echo.music.iad1tya.ui.component.CustomPlayerBackground(
-          thumbnailUrl = backgroundThumbnailUrl,
-          alphaProvider = backgroundAlphaProvider
-        )
+        if (!immersive || immersiveUsesCustomBackground()) {
+          echo.music.iad1tya.ui.component.CustomPlayerBackground(
+            thumbnailUrl = backgroundThumbnailUrl,
+            alphaProvider = backgroundAlphaProvider
+          )
+        }
       }
     },
     onDismiss = {
@@ -2919,7 +2927,7 @@ fun BottomSheetPlayer(
                       playerConnection.player.seekTo(0, 0)
                       playerConnection.player.playWhenReady = true
                     } else {
-                      playerConnection.player.togglePlayPause()
+                      playerConnection.togglePlayPause()
                     }
                   },
               ) {
@@ -3125,7 +3133,40 @@ fun BottomSheetPlayer(
       }
     }
 
-    when (LocalConfiguration.current.orientation) {
+    val immersiveMetadata = mediaMetadata?.takeIf { immersive && !showInlineLyrics }
+    if (immersiveMetadata != null) {
+      ImmersivePlayer(
+        mediaMetadata = immersiveMetadata,
+        positionProvider = { effectivePosition },
+        duration = duration,
+        isPlaying = effectiveIsPlaying,
+        isGuest = isListenTogetherGuest,
+        isCasting = isCasting,
+        onSeek = {
+          position = it
+          lastManualSeekTime = System.currentTimeMillis()
+          playerConnection.seekTo(it)
+        },
+        onOpenMenu = {
+          menuState.show {
+            PlayerMenu(
+              mediaMetadata = immersiveMetadata,
+              navController = navController,
+              playerBottomSheetState = state,
+              onShowDetailsDialog = {
+                bottomSheetPageState.show { ShowMediaInfo(immersiveMetadata.id) }
+              },
+              onDismiss = menuState::dismiss
+            )
+          }
+        },
+        modifier =
+          Modifier.windowInsetsPadding(
+              WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+            )
+            .padding(top = 8.dp, bottom = queueSheetState.collapsedBound),
+      )
+    } else when (LocalConfiguration.current.orientation) {
       Configuration.ORIENTATION_LANDSCAPE -> {
 
         val density = LocalDensity.current

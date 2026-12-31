@@ -163,6 +163,9 @@ import echo.music.iad1tya.models.toMediaMetadata
 import echo.music.iad1tya.playback.audio.BeatAnalyzer
 import echo.music.iad1tya.playback.audio.SilenceDetectorAudioProcessor
 import echo.music.iad1tya.musicflow.MusicFlowQueue
+import echo.music.iad1tya.playback.mix.MixAddResult
+import echo.music.iad1tya.playback.mix.MixController
+import echo.music.iad1tya.playback.mix.MixTail
 import echo.music.iad1tya.playback.queues.EmptyQueue
 import echo.music.iad1tya.playback.queues.ListQueue
 import echo.music.iad1tya.playback.queues.Queue
@@ -461,11 +464,86 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   private fun restorePlayerVolume(volume: Float): Float =
     if (volume.isNaN() || volume <= 0f) 1f else volume.coerceAtMost(1f)
 
+  /** Extra songs sounding on top of the current one ("Juntar canción"). */
+  val mixController by lazy { MixController(scope, mixHost) }
+
+  private val mixHost =
+    object : MixController.Host {
+      override val mainPlayer: ExoPlayer
+        get() = player
+
+      override fun mixBlockedBy(): MixAddResult? =
+        when {
+          castConnectionHandler?.isCasting?.value == true -> MixAddResult.CASTING
+          isBitPerfectEnabled &&
+            usbDacManager.activeDacFlow.value is echo.music.usbaudio.DacDeviceState.Connected ->
+            MixAddResult.BIT_PERFECT
+          isCrossfading.value -> MixAddResult.CROSSFADING
+          else -> null
+        }
+
+      override fun createLayerPlayer(): ExoPlayer = createMixLayerPlayer()
+
+      override fun releaseLayerPlayer(player: ExoPlayer) {
+        playerEqProcessors.remove(player)?.let { dspController.removeAudioProcessor(it) }
+        player.release()
+      }
+
+      override fun onMixActiveChanged(active: Boolean) {
+        player.pauseAtEndOfMediaItems =
+          active || (pauseAtEndOwner != null && pauseAtEndOwner === currentQueue)
+        scheduleCrossfade()
+        applyOutputVolume()
+      }
+
+      override fun onMainVolumeChanged() = applyOutputVolume()
+
+      override fun requestPlaybackFocus(): Boolean = requestAudioFocus()
+
+      override fun advanceQueue() {
+        // Music Flow without auto-advance: the song stays put when it ends.
+        if (pauseAtEndOwner != null && pauseAtEndOwner === currentQueue) return
+        val repeatOne = player.repeatMode == REPEAT_MODE_ONE
+        if (!repeatOne && !player.hasNextMediaItem()) return
+        // Resume before seeking, so the session never reports a pause between songs.
+        player.play()
+        if (repeatOne) player.seekTo(0L) else player.seekToNextMediaItem()
+        if (player.playbackState == STATE_IDLE) player.prepare()
+      }
+
+      override fun onTailChanged() {
+        if (::mediaSession.isInitialized && !isSessionReleased) {
+          (mediaSession.player as? SessionArtworkPlayer)?.notifyTailChanged()
+        }
+      }
+    }
+
+  fun addToMix(metadata: echo.music.iad1tya.models.MediaMetadata): MixAddResult {
+    // The stream resolver finds the title and artist of a song outside the queue in the database.
+    database.transaction { insert(metadata) }
+    return mixController.add(metadata)
+  }
+
+  private val isTailPlaying: Boolean
+    get() = mixController.tail == MixTail.PLAYING
+
+  /** Pauses whatever sounds: during the tail of a mix the main player is already stopped. */
+  private fun pauseOutput() {
+    if (isTailPlaying) mixController.setTailPlaying(false) else player.pause()
+  }
+
+  private fun applyOutputVolume(factor: Float = 1f) {
+    if (!::playerVolume.isInitialized) return
+    val volume = if (isMuted.value) 0f else playerVolume.value * factor
+    player.volume = volume * mixController.mainVolume
+    mixController.setMasterVolume(volume)
+  }
+
   fun toggleMute() {
     val newMutedState = !isMuted.value
     isMuted.value = newMutedState
 
-    player.volume = if (newMutedState) 0f else playerVolume.value
+    applyOutputVolume()
     if (::player.isInitialized) {
       updateWidgetUI(player.isPlaying)
     }
@@ -474,7 +552,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   fun setMuted(muted: Boolean) {
     isMuted.value = muted
 
-    player.volume = if (muted) 0f else playerVolume.value
+    applyOutputVolume()
     if (::player.isInitialized) {
       updateWidgetUI(player.isPlaying)
     }
@@ -485,6 +563,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
       val deviceInfo = devices.find { it.id == deviceId }
       player.setPreferredAudioDevice(deviceInfo)
+      mixController.setPreferredAudioDevice(deviceInfo)
       preferredDeviceId = deviceId
     }
   }
@@ -745,6 +824,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     _playerFlow.value = player
     player.addListener(this@MusicService)
     sleepTimer = SleepTimer(scope, player)
+    sleepTimer.onFade = { applyOutputVolume(it) }
+    sleepTimer.onPause = { mixController.setTailPlaying(false) }
     player.addListener(sleepTimer)
     playerInitialized.value = true
     Timber.tag(TAG).d("Player successfully initialized")
@@ -761,7 +842,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       onAutomotiveConnected = { prefetchQueueArtwork() }
     }
     mediaSession =
-      MediaLibrarySession.Builder(this, SessionArtworkPlayer(this, player), mediaLibrarySessionCallback)
+      MediaLibrarySession.Builder(this, SessionArtworkPlayer(this, player, mixController), mediaLibrarySessionCallback)
         .setSessionActivity(
           PendingIntent.getActivity(
             this,
@@ -950,7 +1031,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     combine(playerVolume, isMuted) { volume, muted -> if (muted) 0f else volume }
-      .collectLatest(scope) { player.volume = it }
+      .collectLatest(scope) { applyOutputVolume() }
 
     currentSong.debounce(1000).collect(scope) { song ->
       updateNotification()
@@ -1588,6 +1669,51 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     return player
   }
 
+  /**
+   * A player for one added song of a mix. It resolves, caches and equalizes audio like the main one
+   * but has no session, no focus and no queue. Buffers are shorter: up to three play at once.
+   */
+  private fun createMixLayerPlayer(): ExoPlayer {
+    val eqProcessor = CustomEqualizerAudioProcessor()
+    dspController.addAudioProcessor(eqProcessor)
+    val stereoWidener = StereoWidenerAudioProcessor()
+    stereoWidener.width = playerStereoWideners[player]?.width ?: 1f
+
+    val layerPlayer =
+      ExoPlayer.Builder(this)
+        .setMediaSourceFactory(createMediaSourceFactory())
+        .setRenderersFactory(
+          createRenderersFactory(
+            eqProcessor,
+            SilenceDetectorAudioProcessor {},
+            AutomixDuckAudioProcessor(),
+            stereoWidener,
+          )
+        )
+        .setLoadControl(
+          DefaultLoadControl.Builder().setBufferDurationsMs(30_000, 60_000, 500, 1_500).build()
+        )
+        .setHandleAudioBecomingNoisy(true)
+        .setWakeMode(C.WAKE_MODE_NETWORK)
+        .setAudioAttributes(
+          AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build(),
+          false,
+        )
+        .build()
+    playerEqProcessors[layerPlayer] = eqProcessor
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      preferredDeviceId?.let { id ->
+        layerPlayer.setPreferredAudioDevice(
+          audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).find { it.id == id }
+        )
+      }
+    }
+    return layerPlayer
+  }
+
   private fun setupAudioFocusRequest() {
     audioFocusRequest =
       AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
@@ -1608,13 +1734,15 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       AudioManager.AUDIOFOCUS_GAIN_TRANSIENT -> {
         hasAudioFocus = true
 
-        if (wasPlayingBeforeAudioFocusLoss && !player.isPlaying && !reentrantFocusGain) {
+        if (wasPlayingBeforeAudioFocusLoss && !player.isPlaying && !isTailPlaying && !reentrantFocusGain) {
           reentrantFocusGain = true
           scope.launch {
             delay(300)
             if (hasAudioFocus && wasPlayingBeforeAudioFocusLoss && !player.isPlaying) {
 
-              if (castConnectionHandler?.isCasting?.value != true) {
+              if (mixController.tail != MixTail.NONE) {
+                mixController.setTailPlaying(true)
+              } else if (castConnectionHandler?.isCasting?.value != true) {
                 player.play()
               }
               wasPlayingBeforeAudioFocusLoss = false
@@ -1623,37 +1751,37 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           }
         }
 
-        player.volume = if (isMuted.value) 0f else playerVolume.value
+        applyOutputVolume()
         lastAudioFocusState = focusChange
       }
       AudioManager.AUDIOFOCUS_LOSS -> {
         hasAudioFocus = false
-        wasPlayingBeforeAudioFocusLoss = player.isPlaying
-        if (player.isPlaying) {
-          player.pause()
+        wasPlayingBeforeAudioFocusLoss = player.isPlaying || isTailPlaying
+        if (wasPlayingBeforeAudioFocusLoss) {
+          pauseOutput()
         }
         abandonAudioFocus()
         lastAudioFocusState = focusChange
       }
       AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
         hasAudioFocus = false
-        wasPlayingBeforeAudioFocusLoss = player.isPlaying
-        if (player.isPlaying) {
-          player.pause()
+        wasPlayingBeforeAudioFocusLoss = player.isPlaying || isTailPlaying
+        if (wasPlayingBeforeAudioFocusLoss) {
+          pauseOutput()
         }
         lastAudioFocusState = focusChange
       }
       AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
         hasAudioFocus = false
-        wasPlayingBeforeAudioFocusLoss = player.isPlaying
-        if (player.isPlaying) {
-          player.volume = if (isMuted.value) 0f else (playerVolume.value * 0.2f)
+        wasPlayingBeforeAudioFocusLoss = player.isPlaying || isTailPlaying
+        if (wasPlayingBeforeAudioFocusLoss) {
+          applyOutputVolume(0.2f)
         }
         lastAudioFocusState = focusChange
       }
       AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK -> {
         hasAudioFocus = true
-        player.volume = if (isMuted.value) 0f else playerVolume.value
+        applyOutputVolume()
         lastAudioFocusState = focusChange
       }
     }
@@ -2487,7 +2615,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   fun setPauseAtEndOfItems(queue: Queue, pause: Boolean) {
     if (!playerInitialized.value || currentQueue !== queue) return
     pauseAtEndOwner = if (pause) queue else null
-    player.pauseAtEndOfMediaItems = pause
+    player.pauseAtEndOfMediaItems = pause || mixController.isActive
   }
 
   fun playNext(items: List<MediaItem>) {
@@ -3144,7 +3272,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         return
       }
 
-      if (cachedRepeatMode == REPEAT_MODE_ALL && player.mediaItemCount > 0) {
+      if (
+        cachedRepeatMode == REPEAT_MODE_ALL &&
+          player.mediaItemCount > 0 &&
+          !mixController.isActive
+      ) {
         player.seekTo(0, 0)
         player.prepare()
         if (player.playWhenReady) {
@@ -4622,6 +4754,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     secondaryPlayer?.release()
     secondaryPlayer = null
     if (fadingPlayer != null) cleanupCrossfade()
+    mixController.reset()
 
     try {
       unregisterReceiver(screenStateReceiver)
@@ -4669,8 +4802,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
     if (!shouldStopPlaybackOnTaskRemoval(
         dataStore.get(echo.music.iad1tya.constants.StopMusicOnTaskClearKey, false),
-        player.playWhenReady,
-        player.playbackState,
+        player.playWhenReady || isTailPlaying,
+        if (isTailPlaying) Player.STATE_READY else player.playbackState,
       )) return
 
     Timber.tag(TAG).d("App task removed while playback is inactive; stopping service")
@@ -4680,6 +4813,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     releasePrebuffered()
     fadingPlayer?.pause()
     secondaryPlayer?.pause()
+    mixController.reset()
     player.playWhenReady = false
     player.stop()
 
@@ -4696,8 +4830,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     when (intent?.action) {
       MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
-        if (player.isPlaying) player.pause() else player.play()
-        updateWidgetUI(player.isPlaying)
+        if (mixController.tail != MixTail.NONE) mixController.setTailPlaying(!isTailPlaying)
+        else if (player.isPlaying) player.pause() else player.play()
+        updateWidgetUI(player.isPlaying || isTailPlaying)
       }
       MusicWidgetReceiver.ACTION_LIKE -> {
         toggleLike()
@@ -4933,6 +5068,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     crossfadeTriggerJob = null
     releasePrebuffered()
     if (pauseAtEndOwner != null && pauseAtEndOwner === currentQueue) return
+    // A mix lasts until its longest song ends; fading at the end of the main one would cut it.
+    if (mixController.isActive) return
     if (
       !crossfadeEnabled || player.duration == C.TIME_UNSET || player.duration <= crossfadeDuration
     )
@@ -5537,7 +5674,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     sleepTimer.player = player
 
     try {
-      (mediaSession as MediaSession).player = SessionArtworkPlayer(this, player)
+      (mediaSession as MediaSession).player = SessionArtworkPlayer(this, player, mixController)
     } catch (e: Exception) {
       timber.log.Timber.e(e, "Failed to swap player in MediaSession")
     }

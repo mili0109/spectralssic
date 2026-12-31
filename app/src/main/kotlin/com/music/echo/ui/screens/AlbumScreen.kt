@@ -449,9 +449,9 @@ fun AlbumScreen(
                 androidx.compose.material3.Button(
                   onClick = {
                     if (isPlaying && mediaMetadata?.album?.id == albumWithSongs.album.id) {
-                      playerConnection.player.pause()
+                      playerConnection.pause()
                     } else if (mediaMetadata?.album?.id == albumWithSongs.album.id) {
-                      playerConnection.player.play()
+                      playerConnection.play()
                     } else {
                       playerConnection.service.getAutomix(playlistId)
                       playerConnection.playQueue(LocalAlbumRadio(albumWithSongs))

@@ -304,6 +304,7 @@ fun PlayerMenu(
   var showListenTogetherDialog by rememberSaveable { mutableStateOf(false) }
 
   val listenTogetherManager = LocalListenTogetherManager.current
+  val menuState = echo.music.iad1tya.ui.component.LocalMenuState.current
   val ringtoneViewModel = echo.music.iad1tya.LocalRingtoneViewModel.current
   val isListenTogetherGuest by
     listenTogetherManager?.guestPlaybackRestricted?.collectAsState(initial = false)
@@ -659,6 +660,30 @@ fun PlayerMenu(
         columns = if (isListenTogetherGuest) 2 else 3,
         modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp)
       )
+    }
+
+    if (!isListenTogetherGuest) {
+      item {
+        Material3MenuGroup(
+          items =
+            listOf(
+              Material3MenuItemData(
+                title = { Text(text = stringResource(R.string.mix_add_song)) },
+                description = { Text(text = stringResource(R.string.mix_menu_desc)) },
+                icon = {
+                  Icon(
+                    painter = painterResource(R.drawable.graphic_eq),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp)
+                  )
+                },
+                onClick = { menuState.show { MixSheet() } }
+              )
+            )
+        )
+      }
+
+      item { Spacer(modifier = Modifier.height(12.dp)) }
     }
 
     item {

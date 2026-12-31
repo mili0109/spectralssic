@@ -33,8 +33,8 @@ android {
     applicationId = "com.otavolrosinante.spectralssic"
     minSdk = 26
     targetSdk = 36
-    versionCode = 168
-    versionName = "1.5.0"
+    versionCode = 169
+    versionName = "1.6.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables.useSupportLibrary = true

@@ -18,6 +18,8 @@ import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.source.ForwardingTimeline
 import echo.music.iad1tya.R
+import echo.music.iad1tya.playback.mix.MixController
+import echo.music.iad1tya.playback.mix.MixTail
 import echo.music.iad1tya.utils.AutomotiveArtwork.withAutomotiveArtworkUri
 
 /**
@@ -36,7 +38,48 @@ import echo.music.iad1tya.utils.AutomotiveArtwork.withAutomotiveArtworkUri
 class SessionArtworkPlayer(
   private val context: Context,
   player: Player,
+  private val mix: MixController? = null,
 ) : ForwardingPlayer(player) {
+
+  // While the added songs of a mix outlast the main one, the wrapped player is stopped at the end
+  // of its song but music still sounds. The session has to report that and control those songs, or
+  // the notification, headsets and calls would act on a player that is already paused.
+  private val inTail: Boolean
+    get() = mix != null && mix.tail != MixTail.NONE
+
+  private val isTailPlaying: Boolean
+    get() = mix?.tail == MixTail.PLAYING
+
+  override fun getPlayWhenReady(): Boolean = if (inTail) isTailPlaying else super.getPlayWhenReady()
+
+  override fun isPlaying(): Boolean = if (inTail) isTailPlaying else super.isPlaying()
+
+  override fun getPlaybackState(): Int =
+    if (inTail) Player.STATE_READY else super.getPlaybackState()
+
+  override fun play() {
+    if (inTail) mix?.setTailPlaying(true) else super.play()
+  }
+
+  override fun pause() {
+    if (inTail) mix?.setTailPlaying(false) else super.pause()
+  }
+
+  override fun setPlayWhenReady(playWhenReady: Boolean) {
+    if (inTail) mix?.setTailPlaying(playWhenReady) else super.setPlayWhenReady(playWhenReady)
+  }
+
+  /** Reports the state again after the mix entered, left, paused or resumed its tail. */
+  fun notifyTailChanged() {
+    listeners.keys.toList().forEach { listener ->
+      listener.onPlaybackStateChanged(playbackState)
+      listener.onPlayWhenReadyChanged(
+        playWhenReady,
+        Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST,
+      )
+      listener.onIsPlayingChanged(isPlaying)
+    }
+  }
 
   private val listeners = HashMap<Player.Listener, Player.Listener>()
 
@@ -170,7 +213,8 @@ class SessionArtworkPlayer(
       delegate.onTrackSelectionParametersChanged(parameters)
     override fun onPlayerStateChanged(playWhenReady: Boolean, playbackState: Int) =
       delegate.onPlayerStateChanged(playWhenReady, playbackState)
-    override fun onPlaybackStateChanged(playbackState: Int) = delegate.onPlaybackStateChanged(playbackState)
+    override fun onPlaybackStateChanged(playbackState: Int) =
+      delegate.onPlaybackStateChanged(if (inTail) Player.STATE_READY else playbackState)
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) =
       delegate.onPlayWhenReadyChanged(playWhenReady, reason)
     override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) =

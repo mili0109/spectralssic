@@ -143,6 +143,15 @@ Package/namespace: `echo.music.TU_USUARIO` (app module). Application ID matches.
   (always add new deps here, not inline). AGP `9.0.0`, Kotlin `2.3.10`,
   KSP for annotation processing (Room, Hilt).
 
+## Song blending ("Juntar canción")
+
+`playback/mix/MixController.kt` plays up to two extra songs over the service's player, each in its own ExoPlayer. Things to respect when touching playback:
+
+- The queue, session and notification stay with the main player. While a blend is active it has `pauseAtEndOfMediaItems` on, and crossfade is not scheduled.
+- The queue advances when the **longest** song ends. The stretch where the main song is over and others still sound is the "tail" (`MixState.tail`): the main player is stopped, so use `PlayerConnection.togglePlayPause()/play()/pause()` in the UI, never `playerConnection.player` directly. `SessionArtworkPlayer` does the same for the notification and headsets.
+- Set the output volume through `MusicService.applyOutputVolume()`, not `player.volume`.
+- Any change of song ends the blend. It is unavailable while casting, in Listen Together and with bit-perfect USB.
+
 ## Module map (multi-module Gradle project)
 
 Root `:app` depends on all of these library modules — each is a focused,

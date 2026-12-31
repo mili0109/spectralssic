@@ -648,7 +648,7 @@ fun LocalSongScreen(
                     if (inSelectMode) {
                       onCheckedChange(!selection.contains(song.id))
                     } else if (song.id == mediaMetadata?.id) {
-                      playerConnection.player.togglePlayPause()
+                      playerConnection.togglePlayPause()
                     } else {
                       playerConnection.playQueue(
                         ListQueue(

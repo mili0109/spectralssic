@@ -17,6 +17,10 @@ class SleepTimer(
   var player: Player,
 ) : Player.Listener {
   private var sleepTimerJob: Job? = null
+
+  /** Lets songs mixed on top of [player] fade and stop with it. */
+  var onFade: ((Float) -> Unit)? = null
+  var onPause: (() -> Unit)? = null
   var triggerTime by mutableLongStateOf(-1L)
     private set
 
@@ -53,11 +57,13 @@ class SleepTimer(
     val steps = 30
     val stepDelay = fadeDuration / steps
     for (i in steps downTo 1) {
-      player.volume = initialVolume * (i.toFloat() / steps)
+      val factor = i.toFloat() / steps
+      onFade?.invoke(factor) ?: run { player.volume = initialVolume * factor }
       delay(stepDelay)
     }
     player.pause()
-    player.volume = initialVolume
+    onPause?.invoke()
+    onFade?.invoke(1f) ?: run { player.volume = initialVolume }
   }
 
   fun notifySongTransition() {

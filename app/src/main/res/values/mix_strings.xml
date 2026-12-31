@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mix_add_song">Blend a song</string>
+    <string name="mix_menu_desc">Play another song on top of this one</string>
+    <string name="mix_title">Blend</string>
+    <string name="mix_hint">Up to 3 songs at once. The queue goes on when the longest one ends.</string>
+    <string name="mix_count">%1$d of %2$d songs</string>
+    <string name="mix_main_song">Main song</string>
+    <string name="mix_volume_of">Volume of %1$s</string>
+    <string name="mix_position_of">Position of %1$s</string>
+    <string name="mix_remove">Remove %1$s from the blend</string>
+    <string name="mix_clear">Separate all</string>
+    <string name="mix_search">Search a song to blend</string>
+    <string name="mix_from_queue">From your queue</string>
+    <string name="mix_no_results">No songs found</string>
+    <string name="mix_search_failed">Couldn\'t search. Check your connection.</string>
+    <string name="mix_song_failed">Couldn\'t play this song</string>
+    <string name="mix_song_ended">Finished</string>
+    <string name="mix_nothing_playing">Play a song first</string>
+    <string name="mix_full">The blend already has 3 songs</string>
+    <string name="mix_already">That song is already playing</string>
+    <string name="mix_casting">Blending isn\'t available while casting</string>
+    <string name="mix_listen_together">Blending isn\'t available in Listen Together</string>
+    <string name="mix_bit_perfect">Blending isn\'t available with bit-perfect USB output</string>
+    <string name="mix_crossfading">Wait for the song change to finish</string>
+
+    <string name="immersive_player">Carousel player</string>
+    <string name="immersive_player_desc">Cover carousel, album-colored backdrop and large lyrics</string>
+    <string name="immersive_style">Player style</string>
+    <string name="immersive_layout">Layout</string>
+    <string name="immersive_layout_standard">Carousel</string>
+    <string name="immersive_layout_lyrics">Lyrics focus</string>
+    <string name="immersive_other_songs">Other songs</string>
+    <string name="immersive_shown">Shown</string>
+    <string name="immersive_dimmed">Dimmed</string>
+    <string name="immersive_color">Color theme</string>
+    <string name="immersive_backdrop">Album photo backdrop</string>
+    <string name="immersive_backdrop_desc">Turn off for a plain color background</string>
+    <string name="immersive_clock">Clock</string>
+    <string name="immersive_use_classic">Use the previous player</string>
+    <string name="immersive_no_lyrics">No synced lyrics for this song</string>
+    <string name="immersive_theme_album">Album</string>
+    <string name="immersive_theme_ember">Ember</string>
+    <string name="immersive_theme_ocean">Ocean</string>
+    <string name="immersive_theme_mint">Mint</string>
+    <string name="immersive_theme_violet">Violet</string>
+    <string name="immersive_theme_crimson">Crimson</string>
+    <string name="immersive_theme_gold">Gold</string>
+    <string name="immersive_theme_mono">Mono</string>
+</resources>

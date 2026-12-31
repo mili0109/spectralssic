@@ -21,6 +21,7 @@ import echo.music.iad1tya.extensions.metadata
 import echo.music.iad1tya.extensions.togglePlayPause
 import echo.music.iad1tya.models.SponsorBlockSegment
 import echo.music.iad1tya.playback.MusicService.MusicBinder
+import echo.music.iad1tya.playback.mix.MixTail
 import echo.music.iad1tya.playback.queues.Queue
 import echo.music.iad1tya.utils.PlaybackLogLevel
 import echo.music.iad1tya.utils.PlaybackLogManager
@@ -33,6 +34,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -102,7 +104,10 @@ class PlayerConnection(
     playbackState = MutableStateFlow(initialState.first)
     playWhenReady = MutableStateFlow(initialState.second)
     isPlaying =
-      combine(playbackState, playWhenReady) { state, ready -> ready && state != STATE_ENDED }
+      combine(playbackState, playWhenReady, service.mixController.state) { state, ready, mix ->
+          if (mix.tail != MixTail.NONE) mix.tail == MixTail.PLAYING
+          else ready && state != STATE_ENDED
+        }
         .stateIn(scope, SharingStarted.Lazily, initialState.third)
 
     scope.launch {
@@ -168,6 +173,8 @@ class PlayerConnection(
   val automixDebugInfo: kotlinx.coroutines.flow.StateFlow<MusicService.AutomixDebugInfo?> =
     service.automixDebugInfo
 
+  val mixState = service.mixController.state
+
   var shouldBlockPlaybackChanges: (() -> Boolean)? = null
 
   @Volatile var allowInternalSync: Boolean = false
@@ -193,6 +200,12 @@ class PlayerConnection(
       }
 
       scope.launch {
+        mixState.map { it.tail }.distinctUntilChanged().collect {
+          playbackState.value = visiblePlaybackState(player.playbackState)
+        }
+      }
+
+      scope.launch {
         service.currentMediaMetadata.collect { newMeta ->
           if (newMeta != null) {
             mediaMetadata.value = newMeta
@@ -211,6 +224,10 @@ class PlayerConnection(
       throw e
     }
   }
+
+  /** Songs still sounding after the main one ended: the UI must not offer to replay the queue. */
+  private fun visiblePlaybackState(state: Int): Int =
+    if (service.mixController.tail != MixTail.NONE) Player.STATE_READY else state
 
   private fun updateAttachedPlayer(newPlayer: Player) {
     attachedPlayer?.removeListener(this)
@@ -351,6 +368,8 @@ class PlayerConnection(
         } else {
           castHandler.play()
         }
+      } else if (mixState.value.tail != MixTail.NONE) {
+        service.mixController.setTailPlaying(mixState.value.tail != MixTail.PLAYING)
       } else {
         player.togglePlayPause()
       }
@@ -364,6 +383,8 @@ class PlayerConnection(
       val castHandler = service.castConnectionHandler
       if (castHandler?.isCasting?.value == true) {
         castHandler.play()
+      } else if (mixState.value.tail != MixTail.NONE) {
+        service.mixController.setTailPlaying(true)
       } else {
         if (player.playbackState == Player.STATE_IDLE) {
           player.prepare()
@@ -380,6 +401,8 @@ class PlayerConnection(
       val castHandler = service.castConnectionHandler
       if (castHandler?.isCasting?.value == true) {
         castHandler.pause()
+      } else if (mixState.value.tail != MixTail.NONE) {
+        service.mixController.setTailPlaying(false)
       } else {
         player.playWhenReady = false
       }
@@ -457,7 +480,7 @@ class PlayerConnection(
   }
 
   override fun onPlaybackStateChanged(state: Int) {
-    playbackState.value = state
+    playbackState.value = visiblePlaybackState(state)
     error.value = player.playerError
     if (mediaMetadata.value == null) {
       mediaMetadata.value = player.currentMetadata

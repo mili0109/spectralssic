@@ -1648,6 +1648,7 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "Integrations",
       "settings/integrations/listen_together"
     ),
+    SearchableSetting("Carousel player", null, "Appearance", "settings/appearance"),
     SearchableSetting("Apple Music Inspired", null, "Appearance", "settings/appearance"),
     SearchableSetting(
       stringResource(R.string.version, BuildConfig.VERSION_NAME),

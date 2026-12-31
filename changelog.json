@@ -1,19 +1,13 @@
 {
-  "description": "Nueva versión de Spectralssic",
+  "description": "Nuevo reproductor carrusel y mezcla de canciones",
   "changelog": [
     {
       "title": "Novedades",
       "items": [
-        "Perfil con pines de álbumes y artistas",
-        "Mejoras en amigos y salas",
-        "Nuevos íconos de la app"
-      ]
-    },
-    {
-      "title": "Correcciones",
-      "items": [
-        "Arreglada la búsqueda de amigos",
-        "El teclado ya no tapa el campo de búsqueda"
+        "Juntar canción: desde el menú de tres puntos, suena hasta 3 canciones a la vez, cada una con su volumen",
+        "Nuevo reproductor carrusel con portadas, letra grande sincronizada, reloj y fondo con los colores del álbum",
+        "8 temas de color para el reproductor",
+        "El reproductor anterior sigue disponible en Ajustes → Apariencia"
       ]
     }
   ]

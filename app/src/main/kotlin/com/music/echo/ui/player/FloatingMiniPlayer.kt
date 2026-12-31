@@ -277,7 +277,7 @@ fun FloatingMiniPlayer(
       }
 
       IconButton(
-        onClick = { playerConnection.player.togglePlayPause() },
+        onClick = { playerConnection.togglePlayPause() },
         modifier = Modifier.size(controlSize),
       ) {
         Icon(

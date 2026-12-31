@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mix_add_song">Juntar canción</string>
+    <string name="mix_menu_desc">Pon otra canción encima de esta</string>
+    <string name="mix_title">Mezcla</string>
+    <string name="mix_hint">Hasta 3 canciones a la vez. La cola sigue cuando termina la más larga.</string>
+    <string name="mix_count">%1$d de %2$d canciones</string>
+    <string name="mix_main_song">Canción principal</string>
+    <string name="mix_volume_of">Volumen de %1$s</string>
+    <string name="mix_position_of">Posición de %1$s</string>
+    <string name="mix_remove">Quitar %1$s de la mezcla</string>
+    <string name="mix_clear">Separar todo</string>
+    <string name="mix_search">Busca una canción para juntar</string>
+    <string name="mix_from_queue">De tu cola</string>
+    <string name="mix_no_results">No se encontraron canciones</string>
+    <string name="mix_search_failed">No se pudo buscar. Revisa tu conexión.</string>
+    <string name="mix_song_failed">No se pudo reproducir esta canción</string>
+    <string name="mix_song_ended">Terminó</string>
+    <string name="mix_nothing_playing">Primero reproduce una canción</string>
+    <string name="mix_full">La mezcla ya tiene 3 canciones</string>
+    <string name="mix_already">Esa canción ya está sonando</string>
+    <string name="mix_casting">No se puede mezclar mientras transmites a otro dispositivo</string>
+    <string name="mix_listen_together">No se puede mezclar en una sesión de escucha en grupo</string>
+    <string name="mix_bit_perfect">No se puede mezclar con la salida USB bit-perfect</string>
+    <string name="mix_crossfading">Espera a que termine el cambio de canción</string>
+
+    <string name="immersive_player">Reproductor carrusel</string>
+    <string name="immersive_player_desc">Carrusel de portadas, fondo con los colores del álbum y letra grande</string>
+    <string name="immersive_style">Estilo del reproductor</string>
+    <string name="immersive_layout">Distribución</string>
+    <string name="immersive_layout_standard">Carrusel</string>
+    <string name="immersive_layout_lyrics">Letra grande</string>
+    <string name="immersive_other_songs">Otras canciones</string>
+    <string name="immersive_shown">Visibles</string>
+    <string name="immersive_dimmed">Tenues</string>
+    <string name="immersive_color">Tema de color</string>
+    <string name="immersive_backdrop">Foto del álbum de fondo</string>
+    <string name="immersive_backdrop_desc">Desactívalo para usar un fondo de color liso</string>
+    <string name="immersive_clock">Reloj</string>
+    <string name="immersive_use_classic">Usar el reproductor anterior</string>
+    <string name="immersive_no_lyrics">Esta canción no tiene letra sincronizada</string>
+    <string name="immersive_theme_album">Álbum</string>
+    <string name="immersive_theme_ember">Brasa</string>
+    <string name="immersive_theme_ocean">Océano</string>
+    <string name="immersive_theme_mint">Menta</string>
+    <string name="immersive_theme_violet">Violeta</string>
+    <string name="immersive_theme_crimson">Carmesí</string>
+    <string name="immersive_theme_gold">Dorado</string>
+    <string name="immersive_theme_mono">Mono</string>
+</resources>

@@ -129,6 +129,7 @@ fun OldPlayerMenu(
     LocalDownloadUtil.current.getDownload(mediaMetadata.id).collectAsState(initial = null)
 
   val listenTogetherManager = LocalListenTogetherManager.current
+  val menuState = echo.music.iad1tya.ui.component.LocalMenuState.current
   val isListenTogetherGuest by
     listenTogetherManager?.guestPlaybackRestricted?.collectAsState(initial = false)
       ?: remember { mutableStateOf(false) }
@@ -535,6 +536,30 @@ fun OldPlayerMenu(
     }
 
     item { Spacer(modifier = Modifier.height(8.dp)) }
+
+    if (!isListenTogetherGuest) {
+      item {
+        Material3MenuGroup(
+          items =
+            listOf(
+              Material3MenuItemData(
+                title = { Text(text = stringResource(R.string.mix_add_song)) },
+                description = { Text(text = stringResource(R.string.mix_menu_desc)) },
+                icon = {
+                  Icon(
+                    painter = painterResource(R.drawable.graphic_eq),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp)
+                  )
+                },
+                onClick = { menuState.show { MixSheet() } }
+              )
+            )
+        )
+      }
+
+      item { Spacer(modifier = Modifier.height(12.dp)) }
+    }
 
     item {
       Material3MenuGroup(
