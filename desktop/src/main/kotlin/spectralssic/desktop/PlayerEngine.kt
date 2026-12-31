@@ -25,6 +25,7 @@ enum class RepeatMode {
 data class MixLayer(
   val song: Song,
   val volume: Float,
+  val sound: SoundStyle,
   val status: TrackStatus,
   val positionMs: Long,
   val durationMs: Long,
@@ -67,6 +68,10 @@ class PlayerEngine(
   var mainVolume by mutableStateOf(1f)
     private set
 
+  /** Stays on when the song changes, like the volume; mixed songs have their own. */
+  var mainSound by mutableStateOf(SoundStyle())
+    private set
+
   var layers by mutableStateOf(emptyList<MixLayer>())
     private set
 
@@ -85,6 +90,7 @@ class PlayerEngine(
   private var main: PlayableTrack? = null
   private val layerTracks = mutableListOf<PlayableTrack>()
   private val layerVolumes = HashMap<String, Float>()
+  private val layerSounds = HashMap<String, SoundStyle>()
   private var radioJob: Job? = null
   private var preparedId: String? = null
   private var failuresInARow = 0
@@ -193,6 +199,7 @@ class PlayerEngine(
     layerTracks.filter { it.song.id == id }.forEach { it.release() }
     layerTracks.removeAll { it.song.id == id }
     layerVolumes -= id
+    layerSounds -= id
     if (layerTracks.isEmpty()) changeMainVolume(1f)
     refreshLayers()
   }
@@ -201,6 +208,7 @@ class PlayerEngine(
     layerTracks.forEach { it.release() }
     layerTracks.clear()
     layerVolumes.clear()
+    layerSounds.clear()
     changeMainVolume(1f)
     refreshLayers()
   }
@@ -209,6 +217,19 @@ class PlayerEngine(
     if (id !in layerVolumes) return
     layerVolumes[id] = value.coerceIn(0f, 1f)
     applyVolumes()
+    refreshLayers()
+  }
+
+  /** Changes the effect of a mixed song, or of the main one when [id] is null. */
+  fun changeSound(id: String?, sound: SoundStyle) {
+    if (id == null) {
+      mainSound = sound
+      main?.sound = sound
+      return
+    }
+    val track = layerTracks.firstOrNull { it.song.id == id } ?: return
+    layerSounds[id] = sound
+    track.sound = sound
     refreshLayers()
   }
 
@@ -232,7 +253,7 @@ class PlayerEngine(
     positionMs = 0
     durationMs = (song.durationSeconds ?: 0) * 1000L
     preparedId = null
-    main = newTrack(song, false, gain(mainVolume))
+    main = newTrack(song, false, gain(mainVolume)).also { it.sound = mainSound }
     onSongStarted(song)
   }
 
@@ -300,6 +321,7 @@ class PlayerEngine(
         MixLayer(
           song = it.song,
           volume = layerVolumes[it.song.id] ?: DEFAULT_LAYER_VOLUME,
+          sound = layerSounds[it.song.id] ?: SoundStyle(),
           status = it.status,
           positionMs = it.positionMs,
           durationMs = it.durationMs,

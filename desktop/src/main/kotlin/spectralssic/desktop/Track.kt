@@ -29,6 +29,7 @@ interface PlayableTrack {
   val durationMs: Long
   var volume: Float
   var paused: Boolean
+  var sound: SoundStyle
 
   fun seekTo(ms: Long)
 
@@ -51,6 +52,9 @@ class Track(override val song: Song, startPaused: Boolean, startVolume: Float) :
 
   @Volatile override var volume = startVolume
   @Volatile override var paused = startPaused
+  @Volatile override var sound = SoundStyle()
+
+  private val processor = SoundProcessor(SAMPLE_RATE)
 
   private val pendingSeek = AtomicLong(NO_SEEK)
   @Volatile private var released = false
@@ -172,7 +176,7 @@ class Track(override val song: Song, startPaused: Boolean, startVolume: Float) :
         finished = true
         continue
       }
-      val bytes = scale(samples)
+      val bytes = render(samples)
       var sent = 0
       // Only what fits, so a pause or a seek never waits behind a blocked write.
       while (sent < bytes.size && !released && pendingSeek.get() == NO_SEEK) {
@@ -201,12 +205,15 @@ class Track(override val song: Song, startPaused: Boolean, startVolume: Float) :
     positionMs = startMs + playedBytes.coerceAtLeast(0) * 1000 / BYTES_PER_SECOND
   }
 
-  private fun scale(samples: ShortBuffer): ByteArray {
-    val gain = volume.coerceIn(0f, 1f)
+  /** The samples with this song's effect and volume, as the audio output wants them. */
+  private fun render(samples: ShortBuffer): ByteArray {
+    val gain = volume.coerceIn(0f, 1f) * SHORT_RANGE
     val count = samples.remaining()
+    val sound = FloatArray(count) { samples.get() / SHORT_RANGE }
+    processor.process(sound, count, this.sound)
     val out = ByteArray(count * 2)
     for (i in 0 until count) {
-      val value = (samples.get() * gain).toInt()
+      val value = (sound[i] * gain).toInt().coerceIn(-32_768, 32_767)
       out[i * 2] = value.toByte()
       out[i * 2 + 1] = (value shr 8).toByte()
     }
@@ -216,6 +223,7 @@ class Track(override val song: Song, startPaused: Boolean, startVolume: Float) :
   private companion object {
     const val SAMPLE_RATE = 48_000
     const val FRAME_BYTES = 4
+    const val SHORT_RANGE = 32_768f
     const val BYTES_PER_SECOND = SAMPLE_RATE * FRAME_BYTES
     const val POLL_MS = 10L
     const val NO_SEEK = -1L

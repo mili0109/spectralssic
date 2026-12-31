@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -49,6 +51,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -60,12 +63,14 @@ import spectralssic.desktop.resources.close
 import spectralssic.desktop.resources.graphic_eq
 import spectralssic.desktop.resources.queue_music
 import spectralssic.desktop.resources.search
+import spectralssic.desktop.resources.tune
 import spectralssic.desktop.resources.volume_up
 
 enum class Panel {
   SEARCH,
   QUEUE,
   MIX,
+  EFFECTS,
   STYLE
 }
 
@@ -253,6 +258,7 @@ fun MixPanel(
   engine: PlayerEngine,
   accent: Color,
   onTyping: (Boolean) -> Unit,
+  onEffects: (String?) -> Unit,
   onClose: () -> Unit,
 ) {
   val main = engine.current
@@ -274,14 +280,23 @@ fun MixPanel(
       }
     }
     Spacer(Modifier.height(8.dp))
-    MixCard(main, engine.mainVolume, accent, engine::changeMainVolume)
+    MixCard(
+      main,
+      engine.mainVolume,
+      engine.mainSound,
+      accent,
+      engine::changeMainVolume,
+      onEffects = { onEffects(null) },
+    )
     engine.layers.forEach { layer ->
       Spacer(Modifier.height(8.dp))
       MixCard(
         layer.song,
         layer.volume,
+        layer.sound,
         accent,
         onVolume = { engine.changeLayerVolume(layer.song.id, it) },
+        onEffects = { onEffects(layer.song.id) },
         onRemove = { engine.removeFromMix(layer.song.id) },
       ) {
         when (layer.status) {
@@ -333,8 +348,10 @@ fun MixPanel(
 private fun MixCard(
   song: Song,
   volume: Float,
+  sound: SoundStyle,
   accent: Color,
   onVolume: (Float) -> Unit,
+  onEffects: () -> Unit,
   onRemove: (() -> Unit)? = null,
   extra: @Composable () -> Unit = {},
 ) {
@@ -345,6 +362,13 @@ private fun MixCard(
       .padding(horizontal = 6.dp, vertical = 4.dp)
   ) {
     SongRow(song) {
+      PlainIconButton(
+        Res.drawable.tune,
+        "Efecto de ${song.title}: ${sound.effect.label}",
+        if (sound.effect == SoundEffect.NONE) Faded else accent,
+        18.dp,
+        onClick = onEffects,
+      )
       if (onRemove != null) {
         PlainIconButton(
           Res.drawable.close,
@@ -365,6 +389,113 @@ private fun MixCard(
       )
     }
     Box(Modifier.padding(horizontal = 8.dp)) { extra() }
+  }
+}
+
+/** Sound effects. With mixed songs, [target] says which one is being changed (null: main). */
+@Composable
+fun EffectsPanel(
+  engine: PlayerEngine,
+  accent: Color,
+  target: String?,
+  onTarget: (String?) -> Unit,
+  onClose: () -> Unit,
+) {
+  val layer = engine.layers.firstOrNull { it.song.id == target }
+  val sound = layer?.sound ?: engine.mainSound
+  val change = { new: SoundStyle -> engine.changeSound(layer?.song?.id, new) }
+  PanelFrame("Efectos", onClose) {
+    Column(
+      Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      if (engine.layers.isNotEmpty()) {
+        Text("Canción", color = Faded, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Row(
+          Modifier.horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          engine.current?.let { SongChip(it, layer == null) { onTarget(null) } }
+          engine.layers.forEach {
+            SongChip(it.song, it.song.id == layer?.song?.id) { onTarget(it.song.id) }
+          }
+        }
+        Spacer(Modifier.height(4.dp))
+      }
+      val tile: @Composable (SoundEffect, Modifier) -> Unit = { effect, modifier ->
+        EffectTile(effect, effect == sound.effect, modifier) { change(sound.copy(effect = effect)) }
+      }
+      tile(SoundEffect.NONE, Modifier.fillMaxWidth())
+      (SoundEffect.entries - SoundEffect.NONE).chunked(2).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          row.forEach { tile(it, Modifier.weight(1f)) }
+        }
+      }
+    }
+    if (sound.effect != SoundEffect.NONE) {
+      Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Intensidad", color = Color.White, fontSize = 14.sp)
+        SlimSlider(
+          sound.intensity,
+          1f,
+          accent,
+          true,
+          { change(sound.copy(intensity = it)) },
+          Modifier.weight(1f).padding(horizontal = 12.dp),
+        )
+        Text(
+          "${(sound.intensity * 100).toInt()}%",
+          color = Faded,
+          fontSize = 12.sp,
+          modifier = Modifier.width(36.dp),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun SongChip(song: Song, selected: Boolean, onClick: () -> Unit) {
+  Text(
+    song.title,
+    color = if (selected) Color.Black else Color.White,
+    fontSize = 13.sp,
+    fontWeight = FontWeight.SemiBold,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier =
+      Modifier.clip(CircleShape)
+        .background(if (selected) Color.White else GlassFill)
+        .clickable(onClick = onClick)
+        .padding(horizontal = 14.dp, vertical = 8.dp)
+        .widthIn(max = 130.dp),
+  )
+}
+
+@Composable
+private fun EffectTile(
+  effect: SoundEffect,
+  selected: Boolean,
+  modifier: Modifier,
+  onClick: () -> Unit,
+) {
+  val shape = RoundedCornerShape(16.dp)
+  Column(
+    modifier
+      .clip(shape)
+      .background(GlassFill)
+      .border(2.dp, if (selected) Color.White else Color.Transparent, shape)
+      .clickable(onClick = onClick)
+      .padding(horizontal = 14.dp, vertical = 10.dp)
+  ) {
+    Text(effect.label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    Text(
+      effect.description,
+      color = Faded,
+      fontSize = 12.sp,
+      lineHeight = 16.sp,
+      minLines = if (effect == SoundEffect.NONE) 1 else 2,
+    )
   }
 }
 

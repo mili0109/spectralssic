@@ -65,7 +65,7 @@ compose.desktop {
     nativeDistributions {
       targetFormats(TargetFormat.Exe)
       packageName = "Spectralssic"
-      packageVersion = "1.0.0"
+      packageVersion = "1.1.0"
       description = "Spectralssic para Windows"
       vendor = "Spectralssic"
       licenseFile.set(file("../LICENSE"))

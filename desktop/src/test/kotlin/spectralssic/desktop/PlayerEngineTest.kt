@@ -15,6 +15,7 @@ private class FakeTrack(override val song: Song, override var paused: Boolean, o
   override var status = TrackStatus.READY
   override var positionMs = 1L
   override var durationMs = 100_000L
+  override var sound = SoundStyle()
   var released = false
 
   override fun seekTo(ms: Long) {
@@ -100,6 +101,24 @@ class PlayerEngineTest {
     assertEquals(before, track("a").volume, 0f)
     engine.changeMasterVolume(0f)
     assertEquals(0f, track("a").volume, 0f)
+  }
+
+  @Test
+  fun eachSongHasItsOwnEffect() {
+    val water = SoundStyle(SoundEffect.UNDERWATER, 0.5f)
+    val vinyl = SoundStyle(SoundEffect.VINYL, 1f)
+    playTwo()
+    engine.addToMix(song("x"))
+    engine.changeSound(null, water)
+    engine.changeSound("x", vinyl)
+    assertEquals(water, track("a").sound)
+    assertEquals(vinyl, track("x").sound)
+    assertEquals(vinyl, engine.layers.single().sound)
+
+    engine.next()
+    assertEquals(water, track("b").sound)
+    engine.addToMix(song("x"))
+    assertEquals(SoundEffect.NONE, engine.layers.single().sound.effect)
   }
 
   @Test

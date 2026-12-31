@@ -224,6 +224,9 @@ include it and it never modifies Android modules.
 - `StreamResolver` (InnerTubeX, no PoToken) → `ChunkedMedia` (ranged download) → `Track` (FFmpeg
   decode + one audio output per song) → `PlayerEngine` (queue, transport and mix rules; same rules as
   `MixRules` on Android). UI in `Main.kt`, `PlayerView.kt`, `Panels.kt`, `Components.kt`.
+- `SoundEffects.kt` holds the sound effects as plain float math (no Compose, FFmpeg or Java audio), so
+  Android can reuse it. `Track` runs one `SoundProcessor` per song, before the volume. Keep the loudness
+  near the original: pushing the limiter distorts, and it shows most in the muffled effects.
 - Drawables in `composeResources` are copies: use literal colors and `dp` (no `@android:color`, `dip`).
 - Settings live in `%APPDATA%\Spectralssic\settings.json`.
 - Commands: `./gradlew -p desktop run | test | packageExe`. The installer lands in

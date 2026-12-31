@@ -64,6 +64,7 @@ import spectralssic.desktop.resources.app_icon
 import spectralssic.desktop.resources.graphic_eq
 import spectralssic.desktop.resources.palette
 import spectralssic.desktop.resources.queue_music
+import spectralssic.desktop.resources.tune
 
 fun main() = application {
   val scope = rememberCoroutineScope()
@@ -109,6 +110,9 @@ private class UiState {
   var query by mutableStateOf("")
   var typing by mutableStateOf(false)
   val searchFocus = FocusRequester()
+
+  /** The mixed song whose effect is being changed; null for the main one. */
+  var effectsOf by mutableStateOf<String?>(null)
 
   fun toggle(target: Panel) {
     panel = target.takeIf { it != panel }
@@ -191,6 +195,19 @@ private fun App(engine: PlayerEngine, settings: AppSettings, ui: UiState) {
           ) {
             ui.toggle(Panel.MIX)
           }
+          val effects =
+            (listOf(engine.mainSound) + engine.layers.map { it.sound }).count {
+              it.effect != SoundEffect.NONE
+            }
+          GlassButton(
+            Res.drawable.tune,
+            "Efectos de sonido",
+            ui.panel == Panel.EFFECTS,
+            badge = effects.takeIf { it > 0 }?.toString(),
+          ) {
+            ui.effectsOf = null
+            ui.toggle(Panel.EFFECTS)
+          }
           GlassButton(Res.drawable.queue_music, "Cola", ui.panel == Panel.QUEUE) {
             ui.toggle(Panel.QUEUE)
           }
@@ -232,7 +249,19 @@ private fun App(engine: PlayerEngine, settings: AppSettings, ui: UiState) {
             when (shown) {
               Panel.SEARCH -> SearchPanel(engine, search, close)
               Panel.QUEUE -> QueuePanel(engine, close)
-              Panel.MIX -> MixPanel(engine, colors.accent, { ui.typing = it }, close)
+              Panel.MIX ->
+                MixPanel(
+                  engine,
+                  colors.accent,
+                  onTyping = { ui.typing = it },
+                  onEffects = {
+                    ui.effectsOf = it
+                    ui.toggle(Panel.EFFECTS)
+                  },
+                  close,
+                )
+              Panel.EFFECTS ->
+                EffectsPanel(engine, colors.accent, ui.effectsOf, { ui.effectsOf = it }, close)
               Panel.STYLE -> StylePanel(settings, close)
               null -> Unit
             }
