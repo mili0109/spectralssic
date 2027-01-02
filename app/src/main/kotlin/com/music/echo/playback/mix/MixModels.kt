@@ -1,5 +1,6 @@
 package echo.music.iad1tya.playback.mix
 
+import echo.music.dsp.core.effects.SoundStyle
 import echo.music.iad1tya.models.MediaMetadata
 
 /** Songs that can sound at once, counting the main one. */
@@ -19,6 +20,7 @@ enum class MixLayerStatus {
 data class MixLayer(
   val metadata: MediaMetadata,
   val volume: Float,
+  val sound: SoundStyle = SoundStyle(),
   val status: MixLayerStatus = MixLayerStatus.LOADING,
   val positionMs: Long = 0L,
   val durationMs: Long = 0L,

@@ -117,3 +117,7 @@ Default full player (`ImmersivePlayer.kt`, options in `ImmersiveStyle.kt`). The 
 ## Blend sheet
 
 `MixSheet.kt`, opened from the three-dot menu ("Blend a song") or the carousel player. One card per song (`surfaceVariant` 30%, 24dp) with its volume; added songs also have a position slider and a remove button. The search field hides once the blend has 3 songs.
+
+## Sound effects sheet
+
+`SoundEffectsSheet.kt`, opened from the three-dot menu, the carousel player or any song of a blend. Two-column tiles (`surfaceVariant` 30%, 20dp) with name and short description; the chosen one has a 2dp `onSurface` border. The intensity slider only shows with an effect on, and the song chips only during a blend.

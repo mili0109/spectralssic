@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_effects">Efectos de sonido</string>
+    <string name="sound_effects_desc">Bajo el agua, concierto, vinilo y más</string>
+    <string name="sound_effect_of">Efecto de %1$s</string>
+    <string name="sound_intensity">Intensidad</string>
+    <string name="sound_unavailable">Los efectos no funcionan al transmitir a otro dispositivo ni con USB bit-perfect</string>
+    <string name="sound_none">Normal</string>
+    <string name="sound_none_desc">La canción tal como es</string>
+    <string name="sound_underwater">Bajo el agua</string>
+    <string name="sound_underwater_desc">Apagado y con vaivén</string>
+    <string name="sound_next_room">Otra habitación</string>
+    <string name="sound_next_room_desc">Detrás de una pared</string>
+    <string name="sound_concert">Concierto</string>
+    <string name="sound_concert_desc">Eco de sala grande</string>
+    <string name="sound_around">Audio 8D</string>
+    <string name="sound_around_desc">Gira a tu alrededor, con auriculares</string>
+    <string name="sound_radio">Radio antigua</string>
+    <string name="sound_radio_desc">Metálico y con ruido</string>
+    <string name="sound_vinyl">Vinilo</string>
+    <string name="sound_vinyl_desc">Cálido y con chasquidos</string>
+</resources>

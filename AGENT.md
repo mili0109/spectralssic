@@ -152,6 +152,17 @@ Package/namespace: `echo.music.TU_USUARIO` (app module). Application ID matches.
 - Set the output volume through `MusicService.applyOutputVolume()`, not `player.volume`.
 - Any change of song ends the blend. It is unavailable while casting, in Listen Together and with bit-perfect USB.
 
+## Sound effects
+
+`dsp-core/.../effects/SoundEffects.kt` is shared with the Windows app: plain float math, no Android imports, and no texts (each app names the effects). Keep the loudness near the original: pushing the limiter distorts, and it shows most in the muffled effects.
+
+- On Android, `SoundEffectAudioProcessor` is the last processor of every player. `MusicService.soundStyle` is the effect of the queue's song and also applies to the crossfade and prebuffer players; blended songs keep their own in `MixLayer.sound`.
+- Audio offload is turned off while an effect is on. Casting and bit-perfect USB skip the effects, and `SoundEffectsSheet` says so.
+
+## App icon
+
+Every icon (launcher, colors, monochrome, notification, Windows, banner and `assets/logo`) comes from one drawing in `scripts/generate_icons.js`. Edit that file and run `node scripts/generate_icons.js` (needs Edge and ffmpeg); never edit the images by hand. Notification small icons must use `ic_launcher_nobg`.
+
 ## Module map (multi-module Gradle project)
 
 Root `:app` depends on all of these library modules — each is a focused,
@@ -219,16 +230,16 @@ widget/         Home-screen widget
 Compose Desktop player for Windows. It is a **standalone Gradle build**: the Android build does not
 include it and it never modifies Android modules.
 
-- It compiles `innertube`, `metadata`, `lrclib`, `simpmusic` and `youlyplus` straight from their
+- It compiles `innertube`, `metadata`, `lrclib`, `simpmusic`, `youlyplus` and `dsp-core` straight from their
   `src/main/kotlin`, so those modules must stay free of `android.*` imports.
 - `StreamResolver` (InnerTubeX, no PoToken) → `ChunkedMedia` (ranged download) → `Track` (FFmpeg
   decode + one audio output per song) → `PlayerEngine` (queue, transport and mix rules; same rules as
   `MixRules` on Android). UI in `Main.kt`, `PlayerView.kt`, `Panels.kt`, `Components.kt`.
-- `SoundEffects.kt` holds the sound effects as plain float math (no Compose, FFmpeg or Java audio), so
-  Android can reuse it. `Track` runs one `SoundProcessor` per song, before the volume. Keep the loudness
-  near the original: pushing the limiter distorts, and it shows most in the muffled effects.
+- `Track` runs one `SoundProcessor` (from `dsp-core`) per song, before the volume.
+- `MediaKeys` registers the keyboard's media keys with Windows once a song plays. `Updates` only reads the
+  GitHub releases tagged `pc-v*` and links to the page; it never downloads.
 - Drawables in `composeResources` are copies: use literal colors and `dp` (no `@android:color`, `dip`).
-- Settings live in `%APPDATA%\Spectralssic\settings.json`.
+- Settings and liked songs live in `%APPDATA%\Spectralssic\settings.json`.
 - Commands: `./gradlew -p desktop run | test | packageExe`. The installer lands in
   `desktop/build/compose/binaries/main/exe/`. Raise `packageVersion` on each release and never change
   `upgradeUuid`.

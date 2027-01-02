@@ -21,6 +21,8 @@ data class SettingsData(
   val clock: Boolean = true,
   val volume: Float = 0.8f,
   val recent: List<Song> = emptyList(),
+  /** Newest first. */
+  val liked: List<Song> = emptyList(),
 )
 
 /** What the app remembers between runs, in the user's AppData folder. */
@@ -39,6 +41,14 @@ class AppSettings(private val file: Path = defaultFile()) {
 
   fun addRecent(song: Song) = update {
     it.copy(recent = (listOf(song) + it.recent.filter { old -> old.id != song.id }).take(MAX_RECENT))
+  }
+
+  fun isLiked(song: Song) = data.liked.any { it.id == song.id }
+
+  fun toggleLiked(song: Song) {
+    val others = data.liked.filter { it.id != song.id }
+    val liked = if (isLiked(song)) others else listOf(song) + others
+    update { it.copy(liked = liked) }
   }
 
   /** Written aside and moved into place, so a crash can't leave half a file. */

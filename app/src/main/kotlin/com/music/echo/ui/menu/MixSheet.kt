@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
+import echo.music.dsp.core.effects.SoundEffect
+import echo.music.dsp.core.effects.SoundStyle
 import echo.music.iad1tya.LocalDatabase
 import echo.music.iad1tya.LocalListenTogetherManager
 import echo.music.iad1tya.LocalPlayerConnection
@@ -66,6 +68,7 @@ import echo.music.iad1tya.playback.mix.MAX_MIX_SONGS
 import echo.music.iad1tya.playback.mix.MixAddResult
 import echo.music.iad1tya.playback.mix.MixLayer
 import echo.music.iad1tya.playback.mix.MixLayerStatus
+import echo.music.iad1tya.ui.component.LocalMenuState
 import echo.music.iad1tya.utils.makeTimeString
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -93,7 +96,9 @@ fun MixSheet() {
   val playerConnection = LocalPlayerConnection.current ?: return
   val listenTogetherManager = LocalListenTogetherManager.current
   val mixer = playerConnection.service.mixController
+  val menuState = LocalMenuState.current
   val mix by playerConnection.mixState.collectAsState()
+  val mainSound by playerConnection.service.soundStyle.collectAsState()
   val mainSong by playerConnection.mediaMetadata.collectAsState()
   val queueWindows by playerConnection.queueWindows.collectAsState()
 
@@ -166,7 +171,9 @@ fun MixSheet() {
     mainSong?.let { song ->
       item(key = "main") {
         MixCard {
-          SongRow(song, stringResource(R.string.mix_main_song))
+          SongRow(song, stringResource(R.string.mix_main_song)) {
+            EffectButton(song.title, mainSound) { menuState.show { SoundEffectsSheet() } }
+          }
           if (mix.isActive) {
             VolumeSlider(song.title, mix.mainVolume, mixer::setMainVolume)
           }
@@ -187,6 +194,9 @@ fun MixSheet() {
         ) {
           if (layer.status == MixLayerStatus.LOADING) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+          }
+          EffectButton(layer.metadata.title, layer.sound) {
+            menuState.show { SoundEffectsSheet(layer.id) }
           }
           IconButton(onClick = { mixer.remove(layer.id) }) {
             Icon(
@@ -366,6 +376,19 @@ private fun VolumeSlider(title: String, volume: Float, onChange: (Float) -> Unit
         Modifier.weight(1f).padding(horizontal = 12.dp).semantics { contentDescription = label },
     )
     Text("${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+  }
+}
+
+@Composable
+private fun EffectButton(title: String, sound: SoundStyle, onClick: () -> Unit) {
+  IconButton(onClick = onClick) {
+    Icon(
+      painterResource(R.drawable.tune),
+      contentDescription = stringResource(R.string.sound_effect_of, title),
+      tint =
+        if (sound.effect == SoundEffect.NONE) MaterialTheme.colorScheme.onSurfaceVariant
+        else MaterialTheme.colorScheme.primary,
+    )
   }
 }
 

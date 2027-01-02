@@ -6,9 +6,12 @@
     "Music Flow: optional full-screen vertical swipe discovery (Home shortcut) that plays personalized songs through the existing player, with like/playlist/share/lyrics actions, Not interested / Less like this feedback, Restore previous queue, offline downloaded-song fallback and settings under Settings → Music Flow",
     "Android Auto: optional autoplay of the restored queue on automotive connect (Settings → Player, default off) and Home browse node with YouTube Home sections, suggested and recent content alongside local library",
     "Blend songs: play up to 3 songs at once from the three-dot menu, with individual volume and position; the queue goes on when the longest one ends",
-    "Carousel player: new default player with a cover carousel, album-colored backdrop, large synced lyrics, clock and color themes (Settings → Appearance to turn it off)"
+    "Carousel player: new default player with a cover carousel, album-colored backdrop, large synced lyrics, clock and color themes (Settings → Appearance to turn it off)",
+    "Sound effects: underwater, next room, concert, 8D audio, old radio and vinyl, with adjustable intensity, also per song of a blend",
+    "New logo: the ghost with headphones, in every icon color"
   ],
   "bug_fixes": [
+    "Updates: only offer versions newer than the installed one",
     "Stats: fix NullPointerException crash when opening Stats by making SongWithStats thumbnailUrl and play counts safely nullable, removing unsafe forced unwraps, and guarding date sequence boundaries (#646)",
     "Playback: fix custom addon (BitChord) queue repeating the first track audio when advancing, caused by stale trackedMediaItem metadata and loose title-only matching; resolve per-mediaId metadata with strict title+artist+duration match and addon-aware preload",
     "Android Auto: fix Home shelves rendering without artwork and shuffle-led shelves ('Casuale') browsing empty, by falling back to the first item thumbnail and mapping musicShuffleRenderer",

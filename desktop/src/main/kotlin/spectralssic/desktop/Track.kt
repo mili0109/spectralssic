@@ -1,5 +1,7 @@
 package spectralssic.desktop
 
+import echo.music.dsp.core.effects.SoundProcessor
+import echo.music.dsp.core.effects.SoundStyle
 import java.nio.ShortBuffer
 import java.util.concurrent.atomic.AtomicLong
 import javax.sound.sampled.AudioFormat

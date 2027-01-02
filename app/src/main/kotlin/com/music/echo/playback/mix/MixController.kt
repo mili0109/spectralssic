@@ -6,6 +6,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import echo.music.dsp.core.effects.SoundStyle
 import echo.music.iad1tya.extensions.toMediaItem
 import echo.music.iad1tya.models.MediaMetadata
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,8 @@ class MixController(private val scope: CoroutineScope, private val host: Host) {
     fun mixBlockedBy(): MixAddResult?
 
     fun createLayerPlayer(): ExoPlayer
+
+    fun setLayerSound(player: ExoPlayer, style: SoundStyle)
 
     fun releaseLayerPlayer(player: ExoPlayer)
 
@@ -193,6 +196,12 @@ class MixController(private val scope: CoroutineScope, private val host: Host) {
     val value = volume.coerceIn(0f, 1f)
     updateLayer(id) { it.copy(volume = value) }
     players[id]?.player?.volume = masterVolume * value
+  }
+
+  fun setLayerSound(id: String, sound: SoundStyle) {
+    val player = players[id]?.player ?: return
+    updateLayer(id) { it.copy(sound = sound) }
+    host.setLayerSound(player, sound)
   }
 
   fun seekLayer(id: String, positionMs: Long) {

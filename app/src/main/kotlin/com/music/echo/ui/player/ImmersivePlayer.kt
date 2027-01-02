@@ -92,6 +92,7 @@ import echo.music.iad1tya.lyrics.LyricsUtils.parseLyrics
 import echo.music.iad1tya.models.MediaMetadata
 import echo.music.iad1tya.ui.component.LocalMenuState
 import echo.music.iad1tya.ui.menu.MixSheet
+import echo.music.iad1tya.ui.menu.SoundEffectsSheet
 import echo.music.iad1tya.ui.utils.resize
 import echo.music.iad1tya.utils.makeTimeString
 import echo.music.iad1tya.utils.rememberPreference
@@ -208,6 +209,10 @@ private fun Header(compact: Boolean, modifier: Modifier = Modifier) {
     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
       if (showClock) Clock(compact)
     }
+    GlassButton(R.drawable.tune, stringResource(R.string.sound_effects)) {
+      menuState.show { SoundEffectsSheet() }
+    }
+    Spacer(Modifier.width(8.dp))
     Box {
       GlassButton(R.drawable.graphic_eq, stringResource(R.string.mix_add_song)) {
         menuState.show { MixSheet() }

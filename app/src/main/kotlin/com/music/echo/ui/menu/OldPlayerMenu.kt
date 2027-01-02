@@ -553,6 +553,18 @@ fun OldPlayerMenu(
                   )
                 },
                 onClick = { menuState.show { MixSheet() } }
+              ),
+              Material3MenuItemData(
+                title = { Text(text = stringResource(R.string.sound_effects)) },
+                description = { Text(text = stringResource(R.string.sound_effects_desc)) },
+                icon = {
+                  Icon(
+                    painter = painterResource(R.drawable.tune),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp)
+                  )
+                },
+                onClick = { menuState.show { SoundEffectsSheet() } }
               )
             )
         )

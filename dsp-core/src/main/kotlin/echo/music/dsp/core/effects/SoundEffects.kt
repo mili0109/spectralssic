@@ -1,4 +1,4 @@
-package spectralssic.desktop
+package echo.music.dsp.core.effects
 
 import kotlin.math.PI
 import kotlin.math.abs
@@ -11,14 +11,15 @@ import kotlin.random.Random
 
 const val DEFAULT_INTENSITY = 0.7f
 
-enum class SoundEffect(val label: String, val description: String) {
-  NONE("Normal", "La canción tal como es"),
-  UNDERWATER("Bajo el agua", "Apagado y con vaivén"),
-  NEXT_ROOM("Otra habitación", "Detrás de una pared"),
-  CONCERT("Concierto", "Eco de sala grande"),
-  AROUND("Audio 8D", "Gira a tu alrededor, con auriculares"),
-  RADIO("Radio antigua", "Metálico y con ruido"),
-  VINYL("Vinilo", "Cálido y con chasquidos"),
+/** Each app names them in its own way. */
+enum class SoundEffect {
+  NONE,
+  UNDERWATER,
+  NEXT_ROOM,
+  CONCERT,
+  AROUND,
+  RADIO,
+  VINYL
 }
 
 /** The effect of one song. At intensity 0 every effect is close to the untouched song. */

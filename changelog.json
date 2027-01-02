@@ -1,13 +1,19 @@
 {
-  "description": "Nuevo reproductor carrusel y mezcla de canciones",
+  "description": "Efectos de sonido y logo nuevo",
   "changelog": [
     {
       "title": "Novedades",
       "items": [
-        "Juntar canción: desde el menú de tres puntos, suena hasta 3 canciones a la vez, cada una con su volumen",
-        "Nuevo reproductor carrusel con portadas, letra grande sincronizada, reloj y fondo con los colores del álbum",
-        "8 temas de color para el reproductor",
-        "El reproductor anterior sigue disponible en Ajustes → Apariencia"
+        "Efectos de sonido: bajo el agua, otra habitación, concierto, audio 8D, radio antigua y vinilo, con intensidad regulable",
+        "Se abren desde el menú de tres puntos o con el botón nuevo del reproductor carrusel",
+        "Al juntar canciones, cada una puede llevar su propio efecto",
+        "Logo nuevo: el fantasma con auriculares, en todos los colores del icono"
+      ]
+    },
+    {
+      "title": "Correcciones",
+      "items": [
+        "El aviso de actualización ya no ofrece versiones más antiguas que la instalada"
       ]
     }
   ]

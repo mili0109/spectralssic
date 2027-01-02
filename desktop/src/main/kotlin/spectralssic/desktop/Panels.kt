@@ -54,6 +54,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import echo.music.dsp.core.effects.SoundEffect
+import echo.music.dsp.core.effects.SoundStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
@@ -69,6 +71,7 @@ import spectralssic.desktop.resources.volume_up
 enum class Panel {
   SEARCH,
   QUEUE,
+  LIKED,
   MIX,
   EFFECTS,
   STYLE
@@ -245,6 +248,33 @@ fun QueuePanel(engine: PlayerEngine, onClose: () -> Unit) {
             PlainIconButton(Res.drawable.close, "Quitar de la cola", Faded, 16.dp) {
               engine.removeFromQueue(position)
             }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+fun LikedPanel(engine: PlayerEngine, settings: AppSettings, accent: Color, onClose: () -> Unit) {
+  val songs = settings.data.liked
+  PanelFrame("Me gusta", onClose) {
+    if (songs.isEmpty()) {
+      Hint("Pulsa el corazón de una canción para guardarla aquí.")
+      return@PanelFrame
+    }
+    Row {
+      TextButton(onClick = { engine.playList(songs) }) { Text("Reproducir", color = accent) }
+      TextButton(onClick = { engine.playList(songs.shuffled()) }) { Text("Aleatorio", color = accent) }
+    }
+    LazyColumn {
+      itemsIndexed(songs, key = { _, song -> song.id }) { position, song ->
+        SongRow(song, song.id == engine.current?.id, { engine.playList(songs, position) }) {
+          PlainIconButton(Res.drawable.queue_music, "Poner después", Faded, 18.dp) {
+            engine.addToQueue(song)
+          }
+          PlainIconButton(Res.drawable.close, "Quitar de Me gusta", Faded, 16.dp) {
+            settings.toggleLiked(song)
           }
         }
       }
@@ -531,7 +561,7 @@ fun StylePanel(settings: AppSettings, onClose: () -> Unit) {
       Spacer(Modifier.height(4.dp))
       Text("Teclado", color = Faded, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
       Text(
-        "Espacio: pausa\n← →: retroceder o adelantar 5 s\nCtrl + ← →: canción anterior o siguiente\n↑ ↓: volumen\nCtrl + F: buscar",
+        "Espacio: pausa\n← →: retroceder o adelantar 5 s\nCtrl + ← →: canción anterior o siguiente\n↑ ↓: volumen\nCtrl + F: buscar\nTeclas multimedia: pausa, anterior y siguiente",
         color = Color.White,
         fontSize = 13.sp,
         lineHeight = 21.sp,

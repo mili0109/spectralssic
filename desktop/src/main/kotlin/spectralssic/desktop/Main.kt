@@ -56,11 +56,15 @@ import androidx.compose.ui.window.rememberWindowState
 import com.sun.jna.Function
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.IntByReference
+import echo.music.dsp.core.effects.SoundEffect
+import java.awt.Desktop
 import java.awt.Dimension
+import java.net.URI
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import spectralssic.desktop.resources.Res
 import spectralssic.desktop.resources.app_icon
+import spectralssic.desktop.resources.favorite
 import spectralssic.desktop.resources.graphic_eq
 import spectralssic.desktop.resources.palette
 import spectralssic.desktop.resources.queue_music
@@ -75,7 +79,12 @@ fun main() = application {
     }
   }
   val ui = remember { UiState() }
+  LaunchedEffect(Unit) { ui.update = Updates.check() }
   val song = engine.current
+  // Until something plays, the keys belong to whatever else is playing.
+  LaunchedEffect(song != null) {
+    if (song != null) MediaKeys.start(engine::togglePlay, engine::next, engine::previous)
+  }
 
   // Many quick changes, such as dragging the volume, end up in a single write.
   LaunchedEffect(settings.data) {
@@ -109,6 +118,7 @@ private class UiState {
   var panel by mutableStateOf<Panel?>(null)
   var query by mutableStateOf("")
   var typing by mutableStateOf(false)
+  var update by mutableStateOf<Update?>(null)
   val searchFocus = FocusRequester()
 
   /** The mixed song whose effect is being changed; null for the main one. */
@@ -211,6 +221,9 @@ private fun App(engine: PlayerEngine, settings: AppSettings, ui: UiState) {
           GlassButton(Res.drawable.queue_music, "Cola", ui.panel == Panel.QUEUE) {
             ui.toggle(Panel.QUEUE)
           }
+          GlassButton(Res.drawable.favorite, "Me gusta", ui.panel == Panel.LIKED) {
+            ui.toggle(Panel.LIKED)
+          }
           GlassButton(Res.drawable.palette, "Estilo", ui.panel == Panel.STYLE) {
             ui.toggle(Panel.STYLE)
           }
@@ -228,8 +241,20 @@ private fun App(engine: PlayerEngine, settings: AppSettings, ui: UiState) {
               Modifier.fillMaxSize(),
             )
           }
-          engine.message?.let {
-            MessageBar(it, { engine.message = null }, Modifier.align(Alignment.BottomCenter))
+          val message = engine.message
+          val update = ui.update
+          if (message != null) {
+            MessageBar(message, { engine.message = null }, Modifier.align(Alignment.BottomCenter))
+          } else if (update != null) {
+            UpdateBar(
+              update,
+              onOpen = {
+                runCatching { Desktop.getDesktop().browse(URI(update.page)) }
+                ui.update = null
+              },
+              onDismiss = { ui.update = null },
+              Modifier.align(Alignment.BottomCenter),
+            )
           }
         }
         AnimatedVisibility(
@@ -249,6 +274,7 @@ private fun App(engine: PlayerEngine, settings: AppSettings, ui: UiState) {
             when (shown) {
               Panel.SEARCH -> SearchPanel(engine, search, close)
               Panel.QUEUE -> QueuePanel(engine, close)
+              Panel.LIKED -> LikedPanel(engine, settings, colors.accent, close)
               Panel.MIX ->
                 MixPanel(
                   engine,
@@ -268,7 +294,7 @@ private fun App(engine: PlayerEngine, settings: AppSettings, ui: UiState) {
           }
         }
       }
-      ControlBar(engine, colors.accent, onVolume)
+      ControlBar(engine, colors.accent, settings::isLiked, settings::toggleLiked, onVolume)
     }
   }
 }

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import echo.music.dsp.core.effects.SoundStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -116,6 +117,14 @@ class PlayerEngine(
         val known = queue.mapTo(HashSet()) { it.id }
         queue = queue + similar.filter { known.add(it.id) }
       }
+  }
+
+  /** Plays [songs] in order, starting at [position]. */
+  fun playList(songs: List<Song>, position: Int = 0) {
+    if (position !in songs.indices) return
+    radioJob?.cancel()
+    queue = songs
+    start(position)
   }
 
   fun addToQueue(song: Song) {

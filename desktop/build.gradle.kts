@@ -9,10 +9,10 @@ plugins {
 
 kotlin { jvmToolchain(21) }
 
-// The YouTube Music client, lyrics providers and metadata helpers are compiled straight from the
+// The YouTube Music client, lyrics providers, metadata helpers and sound effects are compiled straight from the
 // Android project's sources, so a fix there reaches the desktop app too.
 sourceSets.main {
-  listOf("innertube", "metadata", "lrclib", "simpmusic", "youlyplus").forEach {
+  listOf("innertube", "metadata", "lrclib", "simpmusic", "youlyplus", "dsp-core").forEach {
     kotlin.srcDir("../$it/src/main/kotlin")
   }
 }
@@ -65,7 +65,7 @@ compose.desktop {
     nativeDistributions {
       targetFormats(TargetFormat.Exe)
       packageName = "Spectralssic"
-      packageVersion = "1.1.0"
+      packageVersion = "1.2.0"
       description = "Spectralssic para Windows"
       vendor = "Spectralssic"
       licenseFile.set(file("../LICENSE"))

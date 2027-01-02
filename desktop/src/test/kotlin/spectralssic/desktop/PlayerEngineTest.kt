@@ -1,5 +1,7 @@
 package spectralssic.desktop
 
+import echo.music.dsp.core.effects.SoundEffect
+import echo.music.dsp.core.effects.SoundStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -119,6 +121,16 @@ class PlayerEngineTest {
     assertEquals(water, track("b").sound)
     engine.addToMix(song("x"))
     assertEquals(SoundEffect.NONE, engine.layers.single().sound.effect)
+  }
+
+  @Test
+  fun aListPlaysInOrderFromTheChosenSong() {
+    playTwo()
+    engine.playList(listOf("1", "2", "3").map(::song), 1)
+    assertEquals("2", engine.current?.id)
+    track("2").status = TrackStatus.ENDED
+    engine.tick()
+    assertEquals("3", engine.current?.id)
   }
 
   @Test

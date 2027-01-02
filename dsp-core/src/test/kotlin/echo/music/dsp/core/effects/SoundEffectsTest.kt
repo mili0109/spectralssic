@@ -1,4 +1,4 @@
-package spectralssic.desktop
+package echo.music.dsp.core.effects
 
 import kotlin.math.PI
 import kotlin.math.abs

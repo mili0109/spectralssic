@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -71,6 +72,8 @@ import org.jetbrains.compose.resources.painterResource
 import spectralssic.desktop.resources.Res
 import spectralssic.desktop.resources.bbh_bartle_regular
 import spectralssic.desktop.resources.close
+import spectralssic.desktop.resources.favorite
+import spectralssic.desktop.resources.favorite_border
 import spectralssic.desktop.resources.pause
 import spectralssic.desktop.resources.play
 import spectralssic.desktop.resources.repeat
@@ -388,6 +391,8 @@ private fun SideLine(text: String?, large: Boolean) {
 fun ControlBar(
   engine: PlayerEngine,
   accent: Color,
+  isLiked: (Song) -> Boolean,
+  onLike: (Song) -> Unit,
   onVolume: (Float) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -408,7 +413,16 @@ fun ControlBar(
       contentScale = ContentScale.Crop,
       modifier = Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(GlassFill),
     )
-    SongText(song, Modifier.width(170.dp).padding(start = 12.dp, end = 8.dp))
+    SongText(song, Modifier.width(150.dp).padding(start = 12.dp, end = 4.dp))
+    val liked = isLiked(song)
+    PlainIconButton(
+      if (liked) Res.drawable.favorite else Res.drawable.favorite_border,
+      if (liked) "Quitar de Me gusta" else "Me gusta",
+      tint = if (liked) accent else Color.White,
+      size = 20.dp,
+    ) {
+      onLike(song)
+    }
     PlainIconButton(
       Res.drawable.skip_previous,
       "Anterior",
@@ -484,6 +498,19 @@ private fun PlayButton(engine: PlayerEngine) {
         modifier = Modifier.size(26.dp),
       )
     }
+  }
+}
+
+/** Says that there is a newer version; stays until the user decides. */
+@Composable
+fun UpdateBar(update: Update, onOpen: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+  Row(
+    modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xF2222222)).padding(start = 18.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text("Hay una versión nueva: ${update.version}", color = Color.White, fontSize = 13.sp)
+    TextButton(onClick = onOpen) { Text("Descargar") }
+    PlainIconButton(Res.drawable.close, "Ahora no", size = 16.dp, onClick = onDismiss)
   }
 }
 

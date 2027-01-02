@@ -138,7 +138,10 @@ import echo.music.iad1tya.di.PlayerCache
 import echo.music.iad1tya.echomusic.updater.downloadmanager.EchoNotificationProvider
 import echo.music.dsp.audio.AutomixDuckAudioProcessor
 import echo.music.dsp.audio.CustomEqualizerAudioProcessor
+import echo.music.dsp.audio.SoundEffectAudioProcessor
 import echo.music.dsp.audio.StereoWidenerAudioProcessor
+import echo.music.dsp.core.effects.SoundEffect
+import echo.music.dsp.core.effects.SoundStyle
 import echo.music.dsp.controller.DspController
 import echo.music.dsp.data.EQProfileRepository
 import echo.music.iad1tya.playback.AudioSinkSelector
@@ -467,6 +470,23 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   /** Extra songs sounding on top of the current one ("Juntar canción"). */
   val mixController by lazy { MixController(scope, mixHost) }
 
+  private val _soundStyle = MutableStateFlow(SoundStyle())
+
+  /** Effect of the queue's song. It stays on when the song changes; blended songs have their own. */
+  val soundStyle = _soundStyle.asStateFlow()
+
+  /** Casting and bit-perfect USB output don't go through the app's audio processing. */
+  val canApplySoundEffects: Boolean
+    get() =
+      castConnectionHandler?.isCasting?.value != true &&
+        !(isBitPerfectEnabled &&
+          usbDacManager.activeDacFlow.value is echo.music.usbaudio.DacDeviceState.Connected)
+
+  fun setSoundStyle(style: SoundStyle) {
+    _soundStyle.value = style
+    playerEffects.values.forEach { it.style = style }
+  }
+
   private val mixHost =
     object : MixController.Host {
       override val mainPlayer: ExoPlayer
@@ -484,7 +504,12 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
       override fun createLayerPlayer(): ExoPlayer = createMixLayerPlayer()
 
+      override fun setLayerSound(player: ExoPlayer, style: SoundStyle) {
+        layerEffects[player]?.style = style
+      }
+
       override fun releaseLayerPlayer(player: ExoPlayer) {
+        layerEffects.remove(player)
         playerEqProcessors.remove(player)?.let { dspController.removeAudioProcessor(it) }
         player.release()
       }
@@ -604,6 +629,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   private val playerDuckProcessors = HashMap<Player, AutomixDuckAudioProcessor>()
   private val playerStereoWideners = HashMap<Player, StereoWidenerAudioProcessor>()
   private val playerEqProcessors = HashMap<Player, CustomEqualizerAudioProcessor>()
+  private val playerEffects = HashMap<Player, SoundEffectAudioProcessor>()
+  private val layerEffects = HashMap<Player, SoundEffectAudioProcessor>()
   private val cutoffGuard = PlaybackCutoffGuard()
 
   private val instantSilenceSkipEnabled = MutableStateFlow(false)
@@ -1158,9 +1185,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           } catch (e: Exception) {
             null
           }) ?: false
-        }
-      ) { offloadPref, crossfadeEnabled ->
-        if (crossfadeEnabled) false else offloadPref
+        },
+        soundStyle.map { it.effect != SoundEffect.NONE },
+      ) { offloadPref, crossfadeEnabled, hasEffect ->
+        // Offloaded audio is decoded by the hardware and would skip the effect.
+        if (crossfadeEnabled || hasEffect) false else offloadPref
       }
       .distinctUntilChanged()
       .collectLatest(scope) { useOffload ->
@@ -1613,6 +1642,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     val silenceProcessor = SilenceDetectorAudioProcessor { handleLongSilenceDetected() }
 
     val stereoWidener = StereoWidenerAudioProcessor()
+    val effect = SoundEffectAudioProcessor().apply { style = soundStyle.value }
 
     runBlocking {
       val skipSilence = dataStore.get(SkipSilenceKey, false)
@@ -1625,7 +1655,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       ExoPlayer.Builder(this)
         .setMediaSourceFactory(createMediaSourceFactory())
         .setRenderersFactory(
-          createRenderersFactory(eqProcessor, silenceProcessor, duckProcessor, stereoWidener)
+          createRenderersFactory(eqProcessor, silenceProcessor, duckProcessor, stereoWidener, effect)
         )
         .setLoadControl(
           DefaultLoadControl.Builder()
@@ -1656,12 +1686,13 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     playerDuckProcessors[player] = duckProcessor
     playerStereoWideners[player] = stereoWidener
     playerEqProcessors[player] = eqProcessor
+    playerEffects[player] = effect
 
     player.apply {
       runBlocking {
         val offload = dataStore.get(AudioOffload, false)
         val crossfade = dataStore.get(CrossfadeEnabledKey, false)
-        setOffloadEnabled(if (crossfade) false else offload)
+        setOffloadEnabled(offload && !crossfade && effect.style.effect == SoundEffect.NONE)
         skipSilenceEnabled = dataStore.get(SkipSilenceKey, false)
       }
       addAnalyticsListener(PlaybackStatsListener(false, this@MusicService))
@@ -1678,6 +1709,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     dspController.addAudioProcessor(eqProcessor)
     val stereoWidener = StereoWidenerAudioProcessor()
     stereoWidener.width = playerStereoWideners[player]?.width ?: 1f
+    val effect = SoundEffectAudioProcessor()
 
     val layerPlayer =
       ExoPlayer.Builder(this)
@@ -1688,6 +1720,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             SilenceDetectorAudioProcessor {},
             AutomixDuckAudioProcessor(),
             stereoWidener,
+            effect,
           )
         )
         .setLoadControl(
@@ -1704,6 +1737,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         )
         .build()
     playerEqProcessors[layerPlayer] = eqProcessor
+    layerEffects[layerPlayer] = effect
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
       preferredDeviceId?.let { id ->
         layerPlayer.setPreferredAudioDevice(
@@ -4541,6 +4575,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     silenceProcessor: SilenceDetectorAudioProcessor,
     duckProcessor: AutomixDuckAudioProcessor,
     stereoWidener: StereoWidenerAudioProcessor,
+    effect: SoundEffectAudioProcessor,
   ) =
     object : DefaultRenderersFactory(this) {
       override fun buildAudioSink(
@@ -4558,6 +4593,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 duckProcessor,
                 silenceProcessor,
                 stereoWidener,
+                // Last, so the noise of some effects isn't taken for the song itself.
+                effect,
               ),
               SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
               SonicAudioProcessor(),
@@ -4783,6 +4820,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     player.removeListener(sleepTimer)
     playerSilenceProcessors.remove(player)
     playerStereoWideners.remove(player)
+    playerEffects.remove(player)
     playerEqProcessors.remove(player)?.let { dspController.removeAudioProcessor(it) }
 
     player.release()
@@ -5464,6 +5502,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     playerDuckProcessors.remove(pb.player)
     playerSilenceProcessors.remove(pb.player)
     playerStereoWideners.remove(pb.player)
+    playerEffects.remove(pb.player)
     playerEqProcessors.remove(pb.player)?.let { dspController.removeAudioProcessor(it) }
     try {
       pb.player.removeListener(secondaryPlayerListener)
@@ -5817,6 +5856,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
     fadingPlayer?.let { playerDuckProcessors.remove(it) }
     fadingPlayer?.let { playerStereoWideners.remove(it) }
+    fadingPlayer?.let { playerEffects.remove(it) }
     fadingPlayer?.let { playerEqProcessors.remove(it)?.let { eq -> dspController.removeAudioProcessor(eq) } }
     fadingPlayer?.stop()
     fadingPlayer?.clearMediaItems()

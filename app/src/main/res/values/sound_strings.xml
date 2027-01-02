@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sound_effects">Sound effects</string>
+    <string name="sound_effects_desc">Underwater, concert, vinyl and more</string>
+    <string name="sound_effect_of">Effect of %1$s</string>
+    <string name="sound_intensity">Intensity</string>
+    <string name="sound_unavailable">Effects don\'t work while casting or with bit-perfect USB output</string>
+    <string name="sound_none">Normal</string>
+    <string name="sound_none_desc">The song as it is</string>
+    <string name="sound_underwater">Underwater</string>
+    <string name="sound_underwater_desc">Muffled and swaying</string>
+    <string name="sound_next_room">Next room</string>
+    <string name="sound_next_room_desc">Behind a wall</string>
+    <string name="sound_concert">Concert</string>
+    <string name="sound_concert_desc">Echo of a big hall</string>
+    <string name="sound_around">8D audio</string>
+    <string name="sound_around_desc">Moves around you, with headphones</string>
+    <string name="sound_radio">Old radio</string>
+    <string name="sound_radio_desc">Tinny and noisy</string>
+    <string name="sound_vinyl">Vinyl</string>
+    <string name="sound_vinyl_desc">Warm, with crackles</string>
+</resources>
